@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Barge Ullage & Lintdiepte</title>
+<style>
+  :root {
+    --bg: #121417;
+    --card: #1c2026;
+    --border: #2e343e;
+    --text: #f0f2f5;
+    --muted: #9aa4b2;
+    --accent: #3b82f6;
+    --target: #22c55e;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); padding-bottom: 30px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .barge-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .barge-row:last-child { margin-bottom: 0; }
+
+  select, input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  select:focus, input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .marge-box { display: flex; align-items: center; gap: 8px; }
+  .marge-box label { font-size: 14px; font-weight: 600; }
+  .marge-box input {
+    width: 72px;
+    padding: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    text-align: center;
+    background: var(--bg);
+    color: var(--target);
+    border: 1px solid var(--target);
+    border-radius: 6px;
+  }
+
+  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    padding: 8px 11px;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #262b33;
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { border-color: var(--danger); color: #fca5a5; }
+  button.small { padding: 5px 9px; font-size: 12px; }
+  button:active { opacity: 0.7; }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 16px 0 8px 2px;
+  }
+  .side-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .grid-header, .tank-row {
+    display: grid;
+    grid-template-columns: 42px 1fr 1fr 68px 78px;
+    gap: 6px;
+    align-items: center;
+  }
+  .grid-header {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 0 6px 4px 6px;
+    text-align: center;
+  }
+  .grid-header div:first-child { text-align: left; }
+
+  .tank-row {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 6px;
+    margin-bottom: 6px;
+  }
+  .tank-name { font-weight: 700; font-size: 15px; color: var(--text); }
+
+  input[type="number"] {
+    width: 100%;
+    padding: 8px 4px;
+    font-size: 15px;
+    text-align: center;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .ullage-val {
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .lint-val {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--target);
+    background: rgba(34, 197, 94, 0.12);
+    padding: 6px 2px;
+    border-radius: 6px;
+  }
+  .warn { color: var(--danger) !important; background: rgba(239, 68, 68, 0.15) !important; }
+
+  .empty-note {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.02);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+  }
+
+  .sync-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .status-msg {
+    font-size: 12px;
+    color: var(--target);
+    min-height: 16px;
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="barge-row">
+    <select id="barge-select" onchange="loadSelectedBarge()">
+      <option value="">-- Kies barge --</option>
+    </select>
+    <button class="danger" onclick="deleteSelectedBarge()">Verwijder</button>
+  </div>
+  <div class="barge-row">
+    <input type="text" id="barge-name" placeholder="Bargenaam (bijv. MTS Vorstenbosch)">
+    <button class="primary" onclick="saveBargeProfile()">Opslaan</button>
+  </div>
+  <div class="sync-bar">
+    <div class="status-msg" id="status-msg"></div>
+    <button class="small" onclick="copyBargesJson()">Kopieer barges.json</button>
+  </div>
+</div>
+
+<div class="card top-bar">
+  <div class="marge-box">
+    <label for="marge">Extra diepte (mm):</label>
+    <input type="number" id="marge" value="30" inputmode="numeric">
+  </div>
+  <div class="btn-group">
+    <button onclick="clearGauges()">Wis Gauges</button>
+    <button class="danger" onclick="resetDefaultLayout()">Standaard P1-6 / S1-6</button>
+  </div>
+</div>
+
+<!-- PORTSIDE -->
+<div class="section-header">
+  <div class="side-title">Portside (P)</div>
+  <div class="btn-group">
+    <button class="small primary" onclick="addTank('P')">+ P-tank</button>
+    <button class="small danger" onclick="removeTank('P')">- P-tank</button>
+  </div>
+</div>
+<div id="wrap-P"></div>
+
+<!-- CENTER -->
+<div class="section-header">
+  <div class="side-title">Center (C)</div>
+  <div class="btn-group">
+    <button class="small primary" onclick="addTank('C')">+ C-tank</button>
+    <button class="small danger" onclick="removeTank('C')">- C-tank</button>
+  </div>
+</div>
+<div id="wrap-C"></div>
+
+<!-- STARBOARD -->
+<div class="section-header">
+  <div class="side-title">Starboard (S)</div>
+  <div class="btn-group">
+    <button class="small primary" onclick="addTank('S')">+ S-tank</button>
+    <button class="small danger" onclick="removeTank('S')">- S-tank</button>
+  </div>
+</div>
+<div id="wrap-S"></div>
+
+<script>
+  const STORAGE_KEY = 'barge_ullage_app_v3';
+
+  function defaultLayout() {
+    return {
+      P: ['P1','P2','P3','P4','P5','P6'],
+      C: [],
+      S: ['S1','S2','S3','S4','S5','S6']
+    };
+  }
+
+  function getStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (parsed && typeof parsed === 'object') {
+        return {
+          current: {
+            marge: parsed.current?.marge ?? 30,
+            bargeName: parsed.current?.bargeName || '',
+            layout: parsed.current?.layout || defaultLayout(),
+            values: parsed.current?.values || {}
+          },
+          barges: parsed.barges || {},
+          sharedBarges: parsed.sharedBarges || {}
+        };
+      }
+    } catch {}
+    return {
+      current: { marge: 30, bargeName: '', layout: defaultLayout(), values: {} },
+      barges: {},
+      sharedBarges: {}
+    };
+  }
+
+  function setStore(store) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function getMergedBarges(store) {
+    return { ...(store.sharedBarges || {}), ...(store.barges || {}) };
+  }
+
+  function showStatus(text) {
+    const el = document.getElementById('status-msg');
+    el.textContent = text;
+    clearTimeout(window._statusTimer);
+    window._statusTimer = setTimeout(() => { el.textContent = ''; }, 4000);
+  }
+
+  async function syncSharedBarges() {
+    try {
+      const res = await fetch(`./barges.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        const store = getStore();
+        store.sharedBarges = data;
+        setStore(store);
+        renderBargeDropdown(store.current.bargeName || '');
+        const count = Object.keys(data).length;
+        if (count > 0) showStatus(`Team-lijst gesynchroniseerd (${count} barges)`);
+      }
+    } catch {}
+  }
+
+  function getAllActiveTanks(layout) {
+    return [...(layout.P || []), ...(layout.C || []), ...(layout.S || [])];
+  }
+
+  function addTank(group) {
+    const store = getStore();
+    const list = store.current.layout[group] || [];
+    const nextNum = list.length + 1;
+    list.push(`${group}${nextNum}`);
+    store.current.layout[group] = list;
+    setStore(store);
+    render();
+  }
+
+  function removeTank(group) {
+    const store = getStore();
+    const list = store.current.layout[group] || [];
+    if (list.length === 0) return;
+    const removedId = list.pop();
+    delete store.current.values[removedId];
+    store.current.layout[group] = list;
+    setStore(store);
+    render();
+  }
+
+  function renderBargeDropdown(selectedName = '') {
+    const store = getStore();
+    const allBarges = getMergedBarges(store);
+    const select = document.getElementById('barge-select');
+    const names = Object.keys(allBarges).sort((a, b) => a.localeCompare(b));
+
+    select.innerHTML = '<option value="">-- Kies barge --</option>';
+    names.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      const isShared = Boolean(store.sharedBarges && store.sharedBarges[name]);
+      opt.textContent = isShared ? `★ ${name}` : name;
+      if (name === selectedName) opt.selected = true;
+      select.appendChild(opt);
+    });
+  }
+
+  function renderGroup(group, tankIds, values) {
+    const wrap = document.getElementById(`wrap-${group}`);
+    wrap.innerHTML = '';
+
+    if (!tankIds || tankIds.length === 0) {
+      wrap.innerHTML = `<div class="empty-note">Geen ${group}-tanks ingesteld. Klik op <b>+ ${group}-tank</b> om toe te voegen.</div>`;
+      return;
+    }
+
+    const header = document.createElement('div');
+    header.className = 'grid-header';
+    header.innerHTML = `
+      <div>Tank</div>
+      <div>Ref. H</div>
+      <div>Gauge</div>
+      <div>Ullage</div>
+      <div>Lint</div>
+    `;
+    wrap.appendChild(header);
+
+    tankIds.forEach(id => {
+      const t = values[id] || { ref: '', gauge: '' };
+      const row = document.createElement('div');
+      row.className = 'tank-row';
+      row.innerHTML = `
+        <div class="tank-name">${id}</div>
+        <input type="number" inputmode="numeric" placeholder="Ref" id="ref-${id}" value="${t.ref}" oninput="updateTank('${id}')">
+        <input type="number" inputmode="numeric" placeholder="Gauge" id="gauge-${id}" value="${t.gauge}" oninput="updateTank('${id}')">
+        <div class="ullage-val" id="ull-${id}">-</div>
+        <div class="lint-val" id="lint-${id}">-</div>
+      `;
+      wrap.appendChild(row);
+      calculate(id, false);
+    });
+  }
+
+  function render() {
+    const store = getStore();
+    const cur = store.current;
+
+    document.getElementById('marge').value = cur.marge ?? 30;
+    document.getElementById('barge-name').value = cur.bargeName || '';
+    renderBargeDropdown(cur.bargeName || '');
+
+    renderGroup('P', cur.layout.P, cur.values);
+    renderGroup('C', cur.layout.C, cur.values);
+    renderGroup('S', cur.layout.S, cur.values);
+  }
+
+  function updateTank(id) {
+    calculate(id, true);
+  }
+
+  function calculate(id, persist = true) {
+    const marge = parseFloat(document.getElementById('marge').value) || 0;
+    const refEl = document.getElementById(`ref-${id}`);
+    const gaugeEl = document.getElementById(`gauge-${id}`);
+    if (!refEl || !gaugeEl) return;
+
+    const refRaw = refEl.value;
+    const gaugeRaw = gaugeEl.value;
+    const ullEl = document.getElementById(`ull-${id}`);
+    const lintEl = document.getElementById(`lint-${id}`);
+
+    if (refRaw !== '' && gaugeRaw !== '') {
+      const ref = parseFloat(refRaw);
+      const gauge = parseFloat(gaugeRaw);
+      const ullage = Math.round(ref - gauge);
+      const lint = Math.round(ullage + marge);
+
+      ullEl.textContent = ullage;
+      lintEl.textContent = lint;
+
+      if (ullage < 0 || lint > ref) {
+        lintEl.classList.add('warn');
+      } else {
+        lintEl.classList.remove('warn');
+      }
+    } else {
+      ullEl.textContent = '-';
+      lintEl.textContent = '-';
+      lintEl.classList.remove('warn');
+    }
+
+    if (persist) {
+      const store = getStore();
+      store.current.marge = marge;
+      store.current.bargeName = document.getElementById('barge-name').value;
+      store.current.values[id] = { ref: refRaw, gauge: gaugeRaw };
+      setStore(store);
+    }
+  }
+
+  function saveBargeProfile() {
+    const name = document.getElementById('barge-name').value.trim();
+    if (!name) {
+      alert('Vul eerst een bargenaam in.');
+      return;
+    }
+
+    const store = getStore();
+    const layout = store.current.layout;
+    const refs = {};
+
+    getAllActiveTanks(layout).forEach(id => {
+      const el = document.getElementById(`ref-${id}`);
+      refs[id] = el ? el.value.trim() : '';
+    });
+
+    store.barges[name] = {
+      marge: parseFloat(document.getElementById('marge').value) || 30,
+      layout: JSON.parse(JSON.stringify(layout)),
+      refs
+    };
+    store.current.bargeName = name;
+    setStore(store);
+
+    renderBargeDropdown(name);
+    showStatus(`"${name}" lokaal opgeslagen`);
+  }
+
+  function loadSelectedBarge() {
+    const name = document.getElementById('barge-select').value;
+    if (!name) return;
+
+    const store = getStore();
+    const allBarges = getMergedBarges(store);
+    const profile = allBarges[name];
+    if (!profile) return;
+
+    const layout = profile.layout ? JSON.parse(JSON.stringify(profile.layout)) : defaultLayout();
+    const newValues = {};
+
+    getAllActiveTanks(layout).forEach(id => {
+      newValues[id] = {
+        ref: (profile.refs && profile.refs[id]) ? profile.refs[id] : '',
+        gauge: ''
+      };
+    });
+
+    store.current = {
+      bargeName: name,
+      marge: profile.marge ?? 30,
+      layout,
+      values: newValues
+    };
+    setStore(store);
+    render();
+    showStatus(`Barge "${name}" geladen`);
+  }
+
+  function deleteSelectedBarge() {
+    const select = document.getElementById('barge-select');
+    const name = select.value;
+    if (!name) {
+      alert('Kies eerst een barge in de lijst om te verwijderen.');
+      return;
+    }
+    if (!confirm(`Barge "${name}" verwijderen uit jouw lijst?`)) return;
+
+    const store = getStore();
+    delete store.barges[name];
+    delete store.sharedBarges[name];
+    if (store.current.bargeName === name) {
+      store.current.bargeName = '';
+    }
+    setStore(store);
+    render();
+    showStatus(`"${name}" verwijderd`);
+  }
+
+  async function copyBargesJson() {
+    const store = getStore();
+    const merged = getMergedBarges(store);
+    const sorted = {};
+    Object.keys(merged).sort((a, b) => a.localeCompare(b)).forEach(k => {
+      sorted[k] = merged[k];
+    });
+    const text = JSON.stringify(sorted, null, 2);
+
+    try {
+      await navigator.clipboard.writeText(text);
+      showStatus('Complete barges.json gekopieerd! Plak dit op GitHub.');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showStatus('Complete barges.json gekopieerd! Plak dit op GitHub.');
+    }
+  }
+
+  document.getElementById('marge').addEventListener('input', () => {
+    const store = getStore();
+    store.current.marge = parseFloat(document.getElementById('marge').value) || 0;
+    setStore(store);
+    getAllActiveTanks(store.current.layout).forEach(id => calculate(id, false));
+  });
+
+  document.getElementById('barge-name').addEventListener('input', () => {
+    const store = getStore();
+    store.current.bargeName = document.getElementById('barge-name').value;
+    setStore(store);
+  });
+
+  function clearGauges() {
+    if (!confirm('Alle ingevulde gauges wissen? (Referentiehoogtes blijven staan)')) return;
+    const store = getStore();
+    Object.keys(store.current.values).forEach(id => {
+      store.current.values[id].gauge = '';
+    });
+    setStore(store);
+    render();
+  }
+
+  function resetDefaultLayout() {
+    if (!confirm('Terugzetten naar lege standaard P1-P6 en S1-S6?')) return;
+    const store = getStore();
+    store.current = {
+      marge: parseFloat(document.getElementById('marge').value) || 30,
+      bargeName: '',
+      layout: defaultLayout(),
+      values: {}
+    };
+    setStore(store);
+    render();
+  }
+
+  render();
+  syncSharedBarges();
+</script>
+</body>
+</html>
