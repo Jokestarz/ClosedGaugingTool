@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Barge Ullage & Lintdiepte</title>
-  <link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#121417">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,8 +34,16 @@
     display: flex;
     gap: 6px;
     margin-bottom: 8px;
+    align-items: center;
   }
   .barge-row:last-child { margin-bottom: 0; }
+
+  .cal-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
 
   select, input[type="text"] {
     flex: 1;
@@ -199,6 +207,10 @@
     <input type="text" id="barge-name" placeholder="Bargenaam (bijv. MTS Vorstenbosch)">
     <button class="primary" onclick="saveBargeProfile()">Opslaan</button>
   </div>
+  <div class="barge-row">
+    <label class="cal-label" for="cal-date">Kalibratie:</label>
+    <input type="text" id="cal-date" placeholder="Datum (bijv. 14-03-2025)">
+  </div>
   <div class="sync-bar">
     <div class="status-msg" id="status-msg"></div>
     <button class="small" onclick="copyBargesJson()">Kopieer barges.json</button>
@@ -265,6 +277,7 @@
           current: {
             marge: parsed.current?.marge ?? 30,
             bargeName: parsed.current?.bargeName || '',
+            calDate: parsed.current?.calDate || '',
             layout: parsed.current?.layout || defaultLayout(),
             values: parsed.current?.values || {}
           },
@@ -274,7 +287,7 @@
       }
     } catch {}
     return {
-      current: { marge: 30, bargeName: '', layout: defaultLayout(), values: {} },
+      current: { marge: 30, bargeName: '', calDate: '', layout: defaultLayout(), values: {} },
       barges: {},
       sharedBarges: {}
     };
@@ -395,6 +408,7 @@
 
     document.getElementById('marge').value = cur.marge ?? 30;
     document.getElementById('barge-name').value = cur.bargeName || '';
+    document.getElementById('cal-date').value = cur.calDate || '';
     renderBargeDropdown(cur.bargeName || '');
 
     renderGroup('P', cur.layout.P, cur.values);
@@ -441,6 +455,7 @@
       const store = getStore();
       store.current.marge = marge;
       store.current.bargeName = document.getElementById('barge-name').value;
+      store.current.calDate = document.getElementById('cal-date').value;
       store.current.values[id] = { ref: refRaw, gauge: gaugeRaw };
       setStore(store);
     }
@@ -462,12 +477,16 @@
       refs[id] = el ? el.value.trim() : '';
     });
 
+    const calDate = document.getElementById('cal-date').value.trim();
+
     store.barges[name] = {
       marge: parseFloat(document.getElementById('marge').value) || 30,
+      calDate,
       layout: JSON.parse(JSON.stringify(layout)),
       refs
     };
     store.current.bargeName = name;
+    store.current.calDate = calDate;
     setStore(store);
 
     renderBargeDropdown(name);
@@ -495,6 +514,7 @@
 
     store.current = {
       bargeName: name,
+      calDate: profile.calDate || '',
       marge: profile.marge ?? 30,
       layout,
       values: newValues
@@ -518,6 +538,7 @@
     delete store.sharedBarges[name];
     if (store.current.bargeName === name) {
       store.current.bargeName = '';
+      store.current.calDate = '';
     }
     setStore(store);
     render();
@@ -560,6 +581,12 @@
     setStore(store);
   });
 
+  document.getElementById('cal-date').addEventListener('input', () => {
+    const store = getStore();
+    store.current.calDate = document.getElementById('cal-date').value;
+    setStore(store);
+  });
+
   function clearGauges() {
     if (!confirm('Alle ingevulde gauges wissen? (Referentiehoogtes blijven staan)')) return;
     const store = getStore();
@@ -576,6 +603,7 @@
     store.current = {
       marge: parseFloat(document.getElementById('marge').value) || 30,
       bargeName: '',
+      calDate: '',
       layout: defaultLayout(),
       values: {}
     };
@@ -585,6 +613,7 @@
 
   render();
   syncSharedBarges();
+
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js');
   }
